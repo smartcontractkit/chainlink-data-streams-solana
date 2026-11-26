@@ -45,4 +45,6 @@ pub enum ErrorCode {
     DigestNotSet,
     #[msg("Config digest is already set")]
     ConfigDigestAlreadySet,
+    #[msg("Legacy fallback must be disabled before closing a config")]
+    LegacyFallbackEnabled,
 }

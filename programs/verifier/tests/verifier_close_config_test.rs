@@ -96,6 +96,12 @@ async fn test_config_can_be_set_again_after_close() {
 
     Assert::transaction_ok(
         &verifier_client
+            .set_legacy_fallback(&mut environment_context, &user, false)
+            .await,
+    );
+
+    Assert::transaction_ok(
+        &verifier_client
             .set_config(&mut environment_context, &user, FIXTURE_DIGEST, fixture_signers(), FIXTURE_F)
             .await,
     );
@@ -117,7 +123,7 @@ async fn test_config_can_be_set_again_after_close() {
 }
 
 #[tokio::test]
-async fn test_closed_config_falls_back_to_legacy_when_enabled() {
+async fn test_close_config_rejected_while_legacy_fallback_enabled() {
     let VerifierTestSetup {
         mut environment_context,
         user,
@@ -150,21 +156,36 @@ async fn test_closed_config_falls_back_to_legacy_when_enabled() {
     );
     Assert::transaction_ok(
         &verifier_client
-            .close_config(&mut environment_context, &user, FIXTURE_DIGEST)
+            .deactivate_config(&mut environment_context, &user, FIXTURE_DIGEST)
             .await,
     );
 
-    // While the legacy fallback is enabled a closed digest still verifies through the legacy configs
+    // Closing while the fallback is enabled would let the deactivated digest verify via the legacy configs
+    let result = verifier_client
+        .close_config(&mut environment_context, &user, FIXTURE_DIGEST)
+        .await;
+    Assert::transaction_error(&result, ErrorCode::LegacyFallbackEnabled);
+    assert!(verifier_client
+        .read_digest_config(&mut environment_context, FIXTURE_DIGEST)
+        .await
+        .is_some());
+
+    // The deactivated digest is still rejected
     let compressed_report = Compressor::compress(&FIXTURE_REPORT);
     let result = verifier_client
         .verify(&mut environment_context, &user, compressed_report.clone(), None)
         .await;
-    Assert::transaction_ok(&result);
+    Assert::transaction_error(&result, ErrorCode::ConfigDeactivated);
 
-    // Once the fallback is disabled it no longer does
+    // Once the fallback is disabled the config can be closed, and the digest no longer verifies
     Assert::transaction_ok(
         &verifier_client
             .set_legacy_fallback(&mut environment_context, &user, false)
+            .await,
+    );
+    Assert::transaction_ok(
+        &verifier_client
+            .close_config(&mut environment_context, &user, FIXTURE_DIGEST)
             .await,
     );
     let result = verifier_client
@@ -186,6 +207,12 @@ async fn test_close_unknown_digest() {
         .access_controller(access_controller::ID)
         .build()
         .await;
+
+    Assert::transaction_ok(
+        &verifier_client
+            .set_legacy_fallback(&mut environment_context, &user, false)
+            .await,
+    );
 
     let result = verifier_client
         .close_config(&mut environment_context, &user, test_config_digest(1))
@@ -209,6 +236,12 @@ async fn test_close_config_with_non_owner() {
         .add_user(non_owner.pubkey())
         .build()
         .await;
+
+    Assert::transaction_ok(
+        &verifier_client
+            .set_legacy_fallback(&mut environment_context, &user, false)
+            .await,
+    );
 
     Assert::transaction_ok(
         &verifier_client

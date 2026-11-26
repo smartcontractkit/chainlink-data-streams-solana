@@ -28,7 +28,8 @@ Owner instructions:
 - `set_config(config_digest, signers, f)` creates the config account for a digest. Fails if the digest is already set.
 - `update_config(config_digest, signers, f)` replaces the signers and `f` of a digest.
 - `activate_config(config_digest)` / `deactivate_config(config_digest)`
-- `close_config(config_digest)` deletes the config account and refunds its rent to the owner.
+- `close_config(config_digest)` deletes the config account and refunds its rent to the owner. Only allowed once the
+  legacy fallback is disabled, so a closed digest can never verify against the legacy configurations.
 - `set_legacy_fallback(enabled)` see below.
 
 All config accounts can be listed with `getProgramAccounts` filtered by the `DigestConfig` account discriminator.
